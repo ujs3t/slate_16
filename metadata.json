@@ -1,0 +1,6 @@
+{
+  "name": "Slate",
+  "description": "Slate TV app for streaming and offline media playback with local web interface and media server",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
