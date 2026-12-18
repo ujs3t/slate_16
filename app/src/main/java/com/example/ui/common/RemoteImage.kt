@@ -30,26 +30,34 @@ fun RemoteImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val bitmap by produceState<ImageBitmap?>(initialValue = url?.let { posterCache.get(it) }, key1 = url) {
+    val state = produceState<ImageBitmap?>(initialValue = url?.let { posterCache.get(it) }, key1 = url) {
         if (url.isNullOrBlank()) {
             value = null
             return@produceState
         }
-        posterCache.get(url)?.let {
-            value = it
+        val cached = posterCache.get(url)
+        if (cached != null) {
+            value = cached
             return@produceState
         }
         value = withContext(Dispatchers.IO) { load(url) }
     }
-    bitmap?.let { Image(bitmap = it, contentDescription = null, modifier = modifier, contentScale = contentScale) }
+    val bitmap = state.value
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = null, modifier = modifier, contentScale = contentScale)
+    }
 }
 
-private fun load(url: String): ImageBitmap? = try {
-    val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()
-    Http.client.newCall(request).execute().use { response ->
-        val stream = response.body?.byteStream() ?: return null
-        BitmapFactory.decodeStream(stream)?.asImageBitmap()?.also { posterCache.put(url, it) }
+private fun load(url: String): ImageBitmap? {
+    return try {
+        val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()
+        Http.client.newCall(request).execute().use { response ->
+            val stream = response.body?.byteStream() ?: return null
+            val decoded = BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            if (decoded != null) posterCache.put(url, decoded)
+            decoded
+        }
+    } catch (e: Exception) {
+        null
     }
-} catch (e: Exception) {
-    null
 }
