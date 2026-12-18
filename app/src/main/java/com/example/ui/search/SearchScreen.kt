@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
@@ -136,7 +134,8 @@ fun SearchScreen(
         resultsVersion++
     }
 
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val insetDensity = LocalDensity.current
+    val statusTop = with(insetDensity) { WindowInsets.statusBars.getTop(this).toDp() }
     val safeTop = maxOf(38.dp, statusTop)
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val panelMaxHeight = minOf(screenHeight * 0.42f, screenHeight - 280.dp)
