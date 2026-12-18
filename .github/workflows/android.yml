@@ -51,6 +51,14 @@ jobs:
           set -o pipefail
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+      - name: Report compiler errors as annotations
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "^e: |What went wrong|Execution failed|> " build.log | head -60 | while IFS= read -r line; do
+            echo "::error::${line//$'\n'/ }"
+          done
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
