@@ -390,7 +390,7 @@ private fun SearchField(
                     )
                     .clip(RoundedCornerShape(50.dp))
                     .background(SlateColors.Field)
-                    .iosGlow(RoundedCornerShape(50.dp))
+                    .iosGlow(RoundedCornerShape(50.dp), width = 0.4.dp)
                     .padding(horizontal = 25.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

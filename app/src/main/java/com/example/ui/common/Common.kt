@@ -117,8 +117,11 @@ fun Modifier.negativeTopMargin(amount: Dp): Modifier = this.layout { measurable,
  * The web app's .ios-glow::before rule: a 0.8px inset highlight at 28% white, faded out in
  * the middle of each edge (mask-image: linear-gradient 135deg).
  */
-fun Modifier.iosGlow(shape: androidx.compose.ui.graphics.Shape): Modifier = this.border(
-    width = 0.8.dp,
+fun Modifier.iosGlow(
+    shape: androidx.compose.ui.graphics.Shape,
+    width: androidx.compose.ui.unit.Dp = 0.8.dp,
+): Modifier = this.border(
+    width = width,
     brush = androidx.compose.ui.graphics.Brush.linearGradient(
         colorStops = arrayOf(
             0f to androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f),

@@ -39,41 +39,44 @@ object UiUpdate {
         }
     }
 
-    /** Downloads the manifest and stores it if it is newer. Returns true if something new was stored. */
-    suspend fun checkForUpdate(context: Context): Boolean = withContext(Dispatchers.IO) {
+    /** Result of an update check, shown to the user by the settings button. */
+    enum class UpdateResult { UPDATED, UP_TO_DATE, FAILED }
+
+    /** Downloads the manifest and stores it if it is newer. Applied on the next launch. */
+    suspend fun checkForUpdate(context: Context): UpdateResult = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val body = try {
             Http.client.newCall(
                 okhttp3.Request.Builder().url(MANIFEST_URL).header("Cache-Control", "no-cache").build(),
             ).execute().use { response ->
-                if (!response.isSuccessful) return@withContext false
-                response.body?.string() ?: return@withContext false
+                if (!response.isSuccessful) return@withContext UpdateResult.FAILED
+                response.body?.string() ?: return@withContext UpdateResult.FAILED
             }
         } catch (_: IOException) {
-            return@withContext false
+            return@withContext UpdateResult.FAILED
         }
 
         val manifest = try {
             JSONObject(body)
         } catch (_: Exception) {
-            return@withContext false
+            return@withContext UpdateResult.FAILED
         }
         val version = manifest.optInt("version", -1)
+        if (version < 0) return@withContext UpdateResult.FAILED
         val storedVersion = prefs.getInt(KEY_VERSION, 0)
-        if (version <= storedVersion) return@withContext false
+        if (version <= storedVersion) return@withContext UpdateResult.UP_TO_DATE
 
-        val colors = manifest.optJSONObject("colors") ?: return@withContext false
         // Keep only colours that parse and that the app knows about.
+        val colors = manifest.optJSONObject("colors") ?: JSONObject()
         val valid = JSONObject()
         for (key in colors.keys()) {
             if (parseColor(colors.optString(key)) != null && isKnownColor(key)) {
                 valid.put(key, colors.optString(key))
             }
         }
-        if (valid.length() == 0) return@withContext false
 
         prefs.edit().putInt(KEY_VERSION, version).putString(KEY_COLORS, valid.toString()).apply()
-        true
+        UpdateResult.UPDATED
     }
 
     private fun isKnownColor(name: String): Boolean = name in KNOWN_COLORS

@@ -54,6 +54,7 @@ import com.example.data.downloads.DownloadsRepo
 import com.example.data.library.LibraryStore
 import com.example.ui.common.CircleIconButton
 import com.example.ui.common.IosSwitch
+import com.example.data.update.UiUpdate
 import com.example.ui.common.iosGlow
 import com.example.ui.common.RemoteImage
 import com.example.ui.common.SlateIcons
@@ -559,6 +560,8 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
                     }
                     IosSwitch(checked = perfMode, onCheckedChange = onPerfChange)
                 }
+                Spacer(Modifier.height(12.dp))
+                UpdateCheckRow()
                 // divider: border-top rgba(255,255,255,0.08) above the reset button
                 Spacer(Modifier.height(20.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
@@ -594,5 +597,47 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
                 }
             }
         }
+    }
+}
+
+/** The "check for update" button under the performance toggle. Shows the result under it. */
+@Composable
+private fun UpdateCheckRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SlateColors.Field)
+            .clickable(enabled = !checking) {
+                checking = true
+                message = null
+                scope.launch {
+                    message = when (UiUpdate.checkForUpdate(context)) {
+                        UiUpdate.UpdateResult.UPDATED -> "تم تنزيل التحديث، يُطبَّق عند إعادة فتح التطبيق."
+                        UiUpdate.UpdateResult.UP_TO_DATE -> "التطبيق محدّث."
+                        UiUpdate.UpdateResult.FAILED -> "تعذر التحقق من التحديث. تحقق من الاتصال."
+                    }
+                    checking = false
+                }
+            }
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (checking) "جاري التحقق..." else "التحقق من التحديث",
+            color = SlateColors.White,
+            fontFamily = ReadexPro,
+            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+        )
+    }
+    message?.let {
+        Spacer(Modifier.height(6.dp))
+        Text(text = it, color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 12.sp)
     }
 }
