@@ -66,7 +66,7 @@ data class EpisodeFiles(
  * ones the web UI's fetch() interceptor (bridge.js / app.js) uses.
  */
 object AlboxApi {
-    private const val BASE = "https://cinema.albox.co"
+    const val BASE = "https://cinema.albox.co"
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20")

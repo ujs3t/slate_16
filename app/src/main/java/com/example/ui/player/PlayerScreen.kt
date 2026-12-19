@@ -40,9 +40,13 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.example.data.albox.AlboxApi
+import android.content.Context
 import com.example.data.albox.extractMarkers
 import com.example.data.albox.EpisodeFiles
 import com.example.data.albox.Markers
@@ -149,8 +153,26 @@ private fun saveHistory(library: LibraryStore, request: PlayRequest, seconds: Do
     )
 }
 
+/**
+ * Player with browser-like request headers. The default ExoPlayer agent is refused by some
+ * video hosts, which then sit in buffering forever with no picture.
+ */
+private fun buildPlayer(context: Context): ExoPlayer {
+    val http = DefaultHttpDataSource.Factory()
+        .setUserAgent("Mozilla/5.0")
+        .setAllowCrossProtocolRedirects(true)
+        .setDefaultRequestProperties(mapOf("Referer" to "${AlboxApi.BASE}/"))
+    val sources = DefaultMediaSourceFactory(
+        DefaultDataSource.Factory(context, http),
+    )
+    return ExoPlayer.Builder(context)
+        .setMediaSourceFactory(sources)
+        .build()
+}
+
 private fun buildMediaItem(video: VideoFile, subtitleUrl: String?): MediaItem {
-    val builder = MediaItem.Builder().setUri(video.url)
+    // Spaces in a URL make the request fail, so encode them.
+    val builder = MediaItem.Builder().setUri(video.url.replace(" ", "%20"))
     if (!subtitleUrl.isNullOrEmpty()) {
         val sub = MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitleUrl))
             .setMimeType(MimeTypes.TEXT_VTT)
@@ -174,7 +196,7 @@ fun PlayerScreen(
     val library = remember { LibraryStore(context) }
     // Latest position and duration, read by the save-on-close step below.
     val progress = remember { doubleArrayOf(0.0, 0.0) }
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val player = remember { buildPlayer(context) }
 
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -289,7 +311,8 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onPlayerError(playbackError: PlaybackException) {
                 // Keep the screen up and show the message.
-                error = "تعذر تشغيل الفيديو."
+                // The error code makes a report from the device diagnosable.
+                error = "تعذر تشغيل الفيديو (${playbackError.errorCodeName})."
             }
         }
         player.addListener(listener)
