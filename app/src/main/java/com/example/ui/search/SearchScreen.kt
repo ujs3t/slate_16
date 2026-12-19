@@ -104,6 +104,7 @@ fun SearchScreen(
     onOpenHistory: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenMenu: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
@@ -165,7 +166,7 @@ fun SearchScreen(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(SlateColors.Background),
     ) {

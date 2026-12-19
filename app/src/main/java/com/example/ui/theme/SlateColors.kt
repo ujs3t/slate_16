@@ -13,6 +13,8 @@ object SlateColors {
     val PosterBackground = Color(0xFF3A3A3C)
     val Error = Color(0xFFFF3B30)
     val Accent = Color(0xFF0A84FF)
+    val FavoriteRed = Color(0xFFE50914)
+    val Success = Color(0xFF30D158)
     val White = Color(0xFFFFFFFF)
     val Border = Color(0x1FFFFFFF) // rgba(255,255,255,0.12)
     val ButtonBackground = Color(0xEB1C1C1E) // rgba(28,28,30,0.92)

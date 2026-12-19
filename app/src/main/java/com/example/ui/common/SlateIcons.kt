@@ -30,6 +30,7 @@ object SlateIcons {
     val Download: ImageVector by lazy { stroke("Download", DOWNLOAD, 2.2f) }
     val Back: ImageVector by lazy { stroke("Back", BACK, 2.2f) }
     val Dots: ImageVector by lazy { fill("Dots", DOTS) }
+    val Play: ImageVector by lazy { fill("Play", "M8 5v14l11-7z") }
 
     private fun stroke(name: String, d: String, width: Float): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
