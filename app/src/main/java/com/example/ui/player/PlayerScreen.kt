@@ -46,7 +46,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.example.data.albox.AlboxApi
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import androidx.media3.exoplayer.DefaultLoadControl
 import com.example.data.albox.extractMarkers
 import com.example.data.albox.EpisodeFiles
 import com.example.data.albox.Markers
@@ -165,9 +169,29 @@ private fun buildPlayer(context: Context): ExoPlayer {
     val sources = DefaultMediaSourceFactory(
         DefaultDataSource.Factory(context, http),
     )
+    // Start after a short buffer instead of the default ~2.5s, so the episode starts sooner.
+    val loadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            /* minBufferMs = */ 15_000,
+            /* maxBufferMs = */ 50_000,
+            /* bufferForPlaybackMs = */ 500,
+            /* bufferForPlaybackAfterRebufferMs = */ 1_000,
+        )
+        .build()
     return ExoPlayer.Builder(context)
         .setMediaSourceFactory(sources)
+        .setLoadControl(loadControl)
         .build()
+}
+
+/** Finds the hosting Activity; the player needs it to lock orientation. */
+private fun Context.findActivity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
 
 private fun buildMediaItem(video: VideoFile, subtitleUrl: String?): MediaItem {
@@ -199,6 +223,7 @@ fun PlayerScreen(
     val player = remember { buildPlayer(context) }
 
     var loading by remember { mutableStateOf(true) }
+    var buffering by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var files by remember { mutableStateOf<EpisodeFiles?>(null) }
     var selectedQuality by remember { mutableStateOf<VideoFile?>(null) }
@@ -213,6 +238,16 @@ fun PlayerScreen(
 
     DisposableEffect(Unit) {
         onDispose { player.release() }
+    }
+
+    // Playback is always landscape, in either direction (sensor landscape), as required.
+    DisposableEffect(Unit) {
+        val activity = context.findActivity()
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            if (activity != null && previous != null) activity.requestedOrientation = previous
+        }
     }
 
     // Resume where the user left off, as openPlayer does with the saved progress.
@@ -309,6 +344,10 @@ fun PlayerScreen(
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                buffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+            }
+
             override fun onPlayerError(playbackError: PlaybackException) {
                 // Keep the screen up and show the message.
                 // The error code makes a report from the device diagnosable.
@@ -471,7 +510,8 @@ fun PlayerScreen(
             }
         }
 
-        if (loading) {
+        // Spinner while the episode is fetched and while the video buffers.
+        if ((loading || buffering) && error == null) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center),
                 color = SlateColors.Accent,

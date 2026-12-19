@@ -195,6 +195,7 @@ private fun DetailsContent(
     val title = info?.title?.ifEmpty { null } ?: request.title
     val isSeries = info?.type == "SERIES"
 
+    Box(modifier = Modifier.fillMaxWidth()) {
     Column {
         // .details-hero: backdrop scaled 1.2, blur(20px) brightness(.5), bottom fade to #121212
         Box(modifier = Modifier.fillMaxWidth().height(heroHeight).clipToBounds()) {
@@ -311,18 +312,6 @@ private fun DetailsContent(
                 }
             }
 
-            // .poster: 150x225, top -100px, centered, radius 16, shadow
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = (-100).dp)
-                    .size(width = 150.dp, height = 225.dp)
-                    .shadow(15.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SlateColors.PosterBackground),
-            ) {
-                RemoteImage(url = posterUrl, modifier = Modifier.fillMaxSize())
-            }
         }
 
         // .details-extra-info: margin 30px auto, width 90%, max 500
@@ -388,6 +377,21 @@ private fun DetailsContent(
             }
         }
     }
+
+    // .poster: 150x225, top at card top -100dp, centered. An overlay so no card layout can cut it.
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = heroHeight - 220.dp)
+            .size(width = 150.dp, height = 225.dp)
+            .shadow(15.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateColors.PosterBackground),
+    ) {
+        RemoteImage(url = posterUrl, modifier = Modifier.fillMaxSize())
+    }
+    }
+
 }
 
 @Composable
@@ -403,6 +407,8 @@ private fun MetaBadge(text: AnnotatedString) {
             color = SlateColors.Muted,
             fontFamily = ReadexPro,
             fontSize = 14.sp,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
