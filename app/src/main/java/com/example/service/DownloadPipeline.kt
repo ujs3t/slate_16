@@ -4,10 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import android.webkit.WebView
 import com.example.data.DownloadDatabase
 import com.example.data.DownloadEntity
 import kotlinx.coroutines.*
@@ -29,8 +26,6 @@ object DownloadPipeline {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
-
-    var webViewRef: WebView? = null
     var onActiveCountChanged: ((Int) -> Unit)? = null
 
     fun getCandidateDownloadDirs(context: Context): List<File> {
@@ -268,9 +263,6 @@ object DownloadPipeline {
                 }
                 db.downloadDao().deleteById(id)
             }
-            Handler(Looper.getMainLooper()).post {
-                webViewRef?.evaluateJavascript("window.onDownloadCancel && window.onDownloadCancel('$id');", null)
-            }
             updateServiceCount()
         }
     }
@@ -402,28 +394,6 @@ object DownloadPipeline {
 
         val updatedList = db.downloadDao().getAll()
 
-        // Notify JS webview
-        Handler(Looper.getMainLooper()).post {
-            val array = org.json.JSONArray()
-            updatedList.forEach { entity ->
-                val obj = JSONObject().apply {
-                    put("id", entity.id)
-                    put("title", entity.title ?: "")
-                    put("status", entity.status)
-                    put("progress", entity.progress)
-                    put("downloadedBytes", entity.downloadedBytes)
-                    put("totalBytes", entity.totalBytes)
-                    put("folder", entity.folder ?: "")
-                    put("filename", entity.filename ?: "")
-                    put("quality", entity.quality ?: "1080p")
-                    put("poster", entity.seriesPoster ?: "")
-                    put("subUrl", entity.subUrl ?: "")
-                    put("createdAt", entity.createdAt)
-                }
-                array.put(obj)
-            }
-            webViewRef?.evaluateJavascript("window.onDownloadsSynced && window.onDownloadsSynced($array);", null)
-        }
 
         updatedList
     }
@@ -560,25 +530,8 @@ object DownloadPipeline {
         onActiveCountChanged?.invoke(count)
     }
 
+    // The native downloads screen reads the database directly, so nothing needs to be pushed.
     fun notifyJsUpdate(entity: DownloadEntity) {
-        val json = JSONObject().apply {
-            put("id", entity.id)
-            put("title", entity.title ?: "")
-            put("status", entity.status)
-            put("progress", entity.progress)
-            put("downloadedBytes", entity.downloadedBytes)
-            put("totalBytes", entity.totalBytes)
-            put("folder", entity.folder ?: "")
-            put("filename", entity.filename ?: "")
-            put("quality", entity.quality ?: "1080p")
-            put("poster", entity.seriesPoster ?: "")
-            put("subUrl", entity.subUrl ?: "")
-            put("createdAt", entity.createdAt)
-        }.toString()
-
-        Handler(Looper.getMainLooper()).post {
-            webViewRef?.evaluateJavascript("window.onDownloadUpdate && window.onDownloadUpdate($json);", null)
-        }
     }
 
     private fun sanitizeFileName(name: String): String {
