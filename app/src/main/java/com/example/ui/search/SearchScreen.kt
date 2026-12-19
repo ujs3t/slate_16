@@ -81,6 +81,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
 import com.example.data.albox.AlboxApi
 import com.example.data.albox.SearchItem
+import com.example.ui.common.iosGlow
 import com.example.ui.common.Motion
 import com.example.ui.common.RemoteImage
 import com.example.ui.common.SlateIcons
@@ -377,6 +378,7 @@ private fun SearchField(
                     )
                     .clip(RoundedCornerShape(50.dp))
                     .background(SlateColors.Field)
+                    .iosGlow(RoundedCornerShape(50.dp))
                     .padding(horizontal = 25.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -480,6 +482,7 @@ private fun ResultsPanel(
                 )
                 .clip(RoundedCornerShape(24.dp))
                 .background(SlateColors.Surface)
+                .iosGlow(RoundedCornerShape(24.dp))
                 .border(1.dp, SlateColors.Border, RoundedCornerShape(24.dp))
                 .heightIn(max = maxHeight)
                 .verticalScroll(rememberScrollState())
@@ -604,6 +607,7 @@ private fun ShortcutButton(
             .popIn(delayMillis)
             .clip(RoundedCornerShape(20.dp))
             .background(SlateColors.Surface)
+            .iosGlow(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -680,6 +684,7 @@ private fun CircleButton(
             .shadow(16.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CircleShape)
             .background(SlateColors.ButtonBackground)
+            .iosGlow(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

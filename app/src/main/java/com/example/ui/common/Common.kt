@@ -8,9 +8,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -107,5 +110,55 @@ fun Modifier.negativeTopMargin(amount: Dp): Modifier = this.layout { measurable,
     val shift = amount.roundToPx()
     layout(placeable.width, placeable.height - shift) {
         placeable.place(0, -shift)
+    }
+}
+
+/**
+ * The web app's .ios-glow::before rule: a 0.8px inset highlight at 28% white, faded out in
+ * the middle of each edge (mask-image: linear-gradient 135deg).
+ */
+fun Modifier.iosGlow(shape: androidx.compose.ui.graphics.Shape): Modifier = this.border(
+    width = 0.8.dp,
+    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+        colorStops = arrayOf(
+            0f to androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f),
+            0.15f to androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+            0.32f to androidx.compose.ui.graphics.Color.Transparent,
+            0.68f to androidx.compose.ui.graphics.Color.Transparent,
+            0.85f to androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+            1f to androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f),
+        ),
+    ),
+    shape = shape,
+)
+
+/** The web .ios-switch: 51x31, #39393D off, #30D158 on, white 27px knob with a shadow. */
+@Composable
+fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val knobX by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (checked) 20.dp else 2.dp,
+        animationSpec = androidx.compose.animation.core.tween(300),
+        label = "knob",
+    )
+    val track by androidx.compose.animation.animateColorAsState(
+        targetValue = if (checked) androidx.compose.ui.graphics.Color(0xFF30D158) else androidx.compose.ui.graphics.Color(0xFF39393D),
+        animationSpec = androidx.compose.animation.core.tween(300),
+        label = "track",
+    )
+    Box(
+        modifier = modifier
+            .size(width = 51.dp, height = 31.dp)
+            .clip(RoundedCornerShape(31.dp))
+            .background(track)
+            .clickable { onCheckedChange(!checked) },
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = knobX, y = 2.dp)
+                .size(27.dp)
+                .shadow(5.dp, CircleShape, ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f))
+                .clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Color.White),
+        )
     }
 }

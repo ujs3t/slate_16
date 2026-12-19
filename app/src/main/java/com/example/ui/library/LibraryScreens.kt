@@ -29,8 +29,6 @@ import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +43,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +54,8 @@ import com.example.data.downloads.DownloadsRepo
 import com.example.data.library.LibraryStore
 import com.example.data.prefs.PlaybackPrefs
 import com.example.ui.common.CircleIconButton
+import com.example.ui.common.IosSwitch
+import com.example.ui.common.iosGlow
 import com.example.ui.common.RemoteImage
 import com.example.ui.common.SlateIcons
 import com.example.ui.theme.ReadexPro
@@ -379,8 +382,8 @@ private fun SmallAction(text: String, color: Color, onClick: () -> Unit) {
 }
 
 /**
- * Settings panel (the web app's menu modal): performance mode, auto-skip toggles,
- * and reset. Slides up from the bottom like the web modal.
+ * Settings modal, as .modal-overlay / .modal-box on the web: a centred 90% (max 400dp) card
+ * on a 72% black scrim, fading in while scaling from 0.85.
  */
 @Composable
 fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, onPerfChange: (Boolean) -> Unit) {
@@ -392,40 +395,66 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 4 },
-        exit = fadeOut(tween(250)) + slideOutVertically(tween(250)) { it / 4 },
+        enter = fadeIn(tween(250)),
+        exit = fadeOut(tween(250)),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x99000000))
+                .background(Color(0xB8000000))
                 .clickable(onClick = onClose),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .fillMaxWidth(0.9f)
+                    .widthIn(max = 400.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(SlateColors.Surface)
+                    .iosGlow(RoundedCornerShape(24.dp))
                     .clickable(enabled = false) {}
-                    .padding(20.dp),
+                    .padding(25.dp),
             ) {
-                Text("الإعدادات", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Spacer(Modifier.height(12.dp))
-                SettingSwitch("تسريع الموقع", "للأجهزة الضعيفة (يوقف البلور)", perfMode) {
-                    onPerfChange(it)
+                Text(
+                    "الإعدادات",
+                    color = SlateColors.White,
+                    fontFamily = ReadexPro,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                // .perf-toggle-container
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SlateColors.Field)
+                        .padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("تسريع الموقع", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                        Spacer(Modifier.height(3.dp))
+                        Text("للأجهزة الضعيفة (يوقف البلور)", color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 12.sp)
+                    }
+                    IosSwitch(checked = perfMode, onCheckedChange = onPerfChange)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(20.dp))
                 Text("التخطي التلقائي", color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 13.sp)
-                SettingSwitch("تخطي المقدمة (Intro)", null, skipIntro) { skipIntro = it; playback.skipIntro = it }
-                SettingSwitch("تخطي النهاية (Outro)", null, skipOutro) { skipOutro = it; playback.skipOutro = it }
-                SettingSwitch("Family Cut (تخطي المشاهد)", null, skipCuts) { skipCuts = it; playback.skipCuts = it }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp))
+                SettingSwitch("تخطي المقدمة (Intro)", skipIntro) { skipIntro = it; playback.skipIntro = it }
+                SettingSwitch("تخطي النهاية (Outro)", skipOutro) { skipOutro = it; playback.skipOutro = it }
+                SettingSwitch("Family Cut (تخطي المشاهد)", skipCuts) { skipCuts = it; playback.skipCuts = it }
+                Spacer(Modifier.height(20.dp))
+                // #resetSettingsBtn
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0x1AFF453A))
+                        .border(1.dp, Color(0x4DFF453A), RoundedCornerShape(12.dp))
                         .clickable {
                             playback.skipIntro = false
                             playback.skipOutro = false
@@ -435,22 +464,24 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
                             skipCuts = false
                             onPerfChange(false)
                         }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("إعادة ضبط الإعدادات", color = Color(0xFFFF453A), fontFamily = ReadexPro, fontWeight = FontWeight.Medium)
+                    Text("إعادة ضبط الإعدادات", color = Color(0xFFFF453A), fontFamily = ReadexPro, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
+                // .modal-close-btn
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(SlateColors.Field)
+                        .iosGlow(RoundedCornerShape(12.dp))
                         .clickable(onClick = onClose)
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("إغلاق", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.Medium)
+                    Text("إغلاق", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 }
             }
         }
@@ -458,20 +489,12 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
 }
 
 @Composable
-private fun SettingSwitch(label: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, color = SlateColors.White, fontFamily = ReadexPro, fontSize = 14.sp)
-            if (sub != null) Text(sub, color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 12.sp)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = SlateColors.Accent),
-        )
+        Text(label, color = SlateColors.White, fontFamily = ReadexPro, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
-
