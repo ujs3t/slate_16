@@ -71,6 +71,32 @@ data class PosterEntry(
     val progress: Float? = null,
 )
 
+/** Centred title with the back button at the start (right in RTL), as the web list screens. */
+@Composable
+internal fun CenteredTitleHeader(title: String, onBack: () -> Unit, safeTop: Dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = safeTop, start = 16.dp, end = 16.dp, bottom = 8.dp),
+    ) {
+        CircleIconButton(
+            icon = SlateIcons.Back,
+            iconSize = 24.dp,
+            onClick = onBack,
+            modifier = Modifier.size(44.dp).align(Alignment.TopStart),
+        )
+        Text(
+            text = title,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            color = SlateColors.White,
+            fontFamily = ReadexPro,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 internal fun BackHeader(title: String, onBack: () -> Unit, safeTop: Dp) {
     Row(
@@ -109,15 +135,16 @@ fun PosterGridScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().background(SlateColors.Background)) {
-        BackHeader(title = title, onBack = onBack, safeTop = safeTop)
+        CenteredTitleHeader(title = title, onBack = onBack, safeTop = safeTop)
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(emptyText, color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 15.sp)
             }
         } else {
+            // Two columns, as .list-grid on the web.
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 140.dp),
-                contentPadding = PaddingValues(16.dp),
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -131,7 +158,7 @@ fun PosterGridScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(2f / 3f)
+                                .aspectRatio(0.85f)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(SlateColors.PosterBackground),
                         ) {

@@ -226,8 +226,8 @@ private fun DetailsContent(
                 .negativeTopMargin(120.dp)
                 .align(Alignment.CenterHorizontally)
                 .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(RoundedCornerShape(24.dp))
-                .background(SlateColors.Surface),
+                // background with a shape, not clip(): the poster overlaps the top edge
+                .background(SlateColors.Surface, RoundedCornerShape(24.dp)),
         ) {
             Column(
                 modifier = Modifier

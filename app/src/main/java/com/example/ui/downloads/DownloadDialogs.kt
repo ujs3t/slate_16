@@ -2,6 +2,7 @@ package com.example.ui.downloads
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -123,13 +124,21 @@ fun SeasonDownloadDialog(
                         Text(s.title, color = SlateColors.White, fontFamily = ReadexPro, fontSize = 15.sp)
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SlateColors.Field)
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("إلغاء", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                }
             }
         },
         confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = SlateColors.Muted, fontFamily = ReadexPro)
-            }
-        },
+        dismissButton = null,
     )
 }

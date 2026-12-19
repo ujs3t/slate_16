@@ -82,6 +82,9 @@ import androidx.compose.ui.text.font.FontFamily
 import com.example.data.albox.AlboxApi
 import com.example.data.albox.SearchItem
 import com.example.ui.common.iosGlow
+import androidx.compose.ui.unit.toDp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.AnnotatedString
 import com.example.ui.common.Motion
 import com.example.ui.common.RemoteImage
 import com.example.ui.common.SlateIcons
@@ -283,6 +286,16 @@ private fun Logo(modifier: Modifier = Modifier) {
         }
     }
 
+    // Width of "late" itself, so the logo is centred on the text, not on an empty 140dp box.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val restWidth = with(density) {
+        measurer.measure(
+            text = AnnotatedString("late"),
+            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 44.sp),
+        ).size.width.toDp()
+    }
+
     val p = restProgress.value
     val reveal = if (p < 0.35f) 0f else Motion.Smooth.transform(((p - 0.35f) / 0.65f).coerceIn(0f, 1f))
     val slide = Motion.Smooth.transform(p)
@@ -309,7 +322,7 @@ private fun Logo(modifier: Modifier = Modifier) {
             softWrap = false,
         )
         Box(
-            modifier = Modifier.width(140.dp * reveal),
+            modifier = Modifier.width(restWidth * reveal),
         ) {
             Text(
                 text = "late",
