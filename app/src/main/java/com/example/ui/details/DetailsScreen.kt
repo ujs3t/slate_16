@@ -93,7 +93,7 @@ fun DetailsScreen(
     request: DetailsRequest,
     isFavorite: Boolean,
     onBack: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onToggleFavorite: (poster: String) -> Unit,
     onPlay: (ShowDetails) -> Unit,
     onOpenSuggestion: (SearchItem) -> Unit,
     onDownload: (ShowDetails) -> Unit,
@@ -156,21 +156,22 @@ fun DetailsScreen(
 
         // .back-button (right 20px) and .menu-button (left 20px)
         Box(modifier = Modifier.fillMaxSize()) {
+            // RTL: TopStart is the physical right edge (as the web's right:20px back button)
             CircleIconButton(
                 icon = SlateIcons.Back,
                 iconSize = 24.dp,
                 onClick = onBack,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 14.dp + safeTop, end = 20.dp),
+                    .align(Alignment.TopStart)
+                    .padding(top = 14.dp + safeTop, start = 20.dp),
             )
             CircleIconButton(
                 icon = SlateIcons.Dots,
                 iconSize = 22.dp,
                 onClick = {},
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 14.dp + safeTop, start = 20.dp),
+                    .align(Alignment.TopEnd)
+                    .padding(top = 14.dp + safeTop, end = 20.dp),
             )
         }
     }
@@ -182,7 +183,7 @@ private fun DetailsContent(
     show: ShowDetails?,
     heroHeight: Dp,
     isFavorite: Boolean,
-    onToggleFavorite: () -> Unit,
+    onToggleFavorite: (poster: String) -> Unit,
     onPlay: () -> Unit,
     onOpenSuggestion: (SearchItem) -> Unit,
     onDownload: (ShowDetails) -> Unit,
@@ -300,7 +301,7 @@ private fun DetailsContent(
                     ActionSquare(
                         icon = SlateIcons.Heart,
                         tint = if (isFavorite) SlateColors.FavoriteRed else SlateColors.White,
-                        onClick = onToggleFavorite,
+                        onClick = { onToggleFavorite(posterUrl.orEmpty()) },
                     )
                     ActionSquare(
                         icon = SlateIcons.Download,

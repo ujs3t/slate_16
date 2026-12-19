@@ -382,8 +382,9 @@ fun SlateNavigation(startOnDownloads: Boolean = false) {
                         request = request,
                         isFavorite = remember(favVersion, request.id) { library.isFavorite(request.id) },
                         onBack = { if (episodesOpen) episodesOpen = false else detailsOpen = false },
-                        onToggleFavorite = {
-                            library.toggleFavorite(FavoriteItem(request.id, request.title, request.image))
+                        onToggleFavorite = { poster ->
+                            // store the resolved poster so the favourites grid can load it
+                            library.toggleFavorite(FavoriteItem(request.id, request.title, poster.ifEmpty { request.image }))
                             favVersion++
                         },
                         onPlay = { show -> play(request, show) },
