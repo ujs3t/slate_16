@@ -1,0 +1,477 @@
+package com.example.ui.library
+
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.DownloadEntity
+import com.example.data.downloads.DownloadsRepo
+import com.example.data.library.LibraryStore
+import com.example.data.prefs.PlaybackPrefs
+import com.example.ui.common.CircleIconButton
+import com.example.ui.common.RemoteImage
+import com.example.ui.common.SlateIcons
+import com.example.ui.theme.ReadexPro
+import com.example.ui.theme.SlateColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** One card in the favorites or history grid. */
+data class PosterEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val image: String,
+    val progress: Float? = null,
+)
+
+@Composable
+internal fun BackHeader(title: String, onBack: () -> Unit, safeTop: Dp) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = safeTop, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircleIconButton(
+            icon = SlateIcons.Back,
+            iconSize = 20.dp,
+            onClick = onBack,
+            modifier = Modifier.size(44.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = SlateColors.White,
+            fontFamily = ReadexPro,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+        )
+    }
+}
+
+/** Favorites and history: a grid of poster cards, with an empty-state message. */
+@Composable
+fun PosterGridScreen(
+    title: String,
+    entries: List<PosterEntry>,
+    emptyText: String,
+    onBack: () -> Unit,
+    onClick: (PosterEntry) -> Unit,
+    onRemove: ((PosterEntry) -> Unit)?,
+    safeTop: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize().background(SlateColors.Background)) {
+        BackHeader(title = title, onBack = onBack, safeTop = safeTop)
+        if (entries.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(emptyText, color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 15.sp)
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 140.dp),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(entries, key = { it.id }) { entry ->
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onClick(entry) },
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SlateColors.PosterBackground),
+                        ) {
+                            RemoteImage(url = entry.image, modifier = Modifier.fillMaxSize())
+                            if (onRemove != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(6.dp)
+                                        .size(30.dp)
+                                        .clip(CircleIconButtonShape)
+                                        .background(SlateColors.ButtonBackground)
+                                        .clickable { onRemove(entry) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("✕", color = SlateColors.White, fontSize = 13.sp)
+                                }
+                            }
+                            entry.progress?.let { p ->
+                                LinearProgressIndicator(
+                                    progress = { p.coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .height(4.dp),
+                                    color = SlateColors.FavoriteRed,
+                                    trackColor = Color(0x33FFFFFF),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = entry.title,
+                            color = SlateColors.White,
+                            fontFamily = ReadexPro,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            maxLines = 2,
+                        )
+                        if (entry.subtitle.isNotEmpty()) {
+                            Text(
+                                text = entry.subtitle,
+                                color = SlateColors.Muted,
+                                fontFamily = ReadexPro,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val CircleIconButtonShape = CircleShape
+
+/** Builds the favorites grid entries from the store. */
+fun favoriteEntries(store: LibraryStore): List<PosterEntry> =
+    store.getFavorites().map { PosterEntry(id = it.id, title = it.title, subtitle = "", image = it.image) }
+
+/** Builds the history grid entries from the store (progress and subtitle as on the web). */
+fun historyEntries(store: LibraryStore): List<PosterEntry> =
+    store.getHistory().map { h ->
+        val progress = if (h.duration > 0) (h.currentTime / h.duration).toFloat() else null
+        PosterEntry(
+            id = h.epId,
+            title = h.title.ifEmpty { "فيديو" },
+            subtitle = h.seasonTitle.orEmpty(),
+            image = h.image,
+            progress = progress,
+        )
+    }
+
+/** Downloads screen with the two tabs from the web: running and completed. */
+@Composable
+fun DownloadsScreen(
+    onBack: () -> Unit,
+    onPlayCompleted: (DownloadEntity) -> Unit,
+    safeTop: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf<List<DownloadEntity>>(emptyList()) }
+    var completedTab by remember { mutableStateOf(false) }
+
+    // The web app refreshes its list from native events. Here we poll the database once a second.
+    LaunchedEffect(Unit) {
+        while (true) {
+            items = DownloadsRepo.all(context)
+            delay(1000)
+        }
+    }
+
+    val active = items.filter { it.status != "completed" }
+    val completed = items.filter { it.status == "completed" }
+    val shown = if (completedTab) completed else active
+
+    Column(modifier = modifier.fillMaxSize().background(SlateColors.Background)) {
+        BackHeader(title = "التحميلات", onBack = onBack, safeTop = safeTop)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TabChip("التحميلات الجارية (${active.size})", !completedTab) { completedTab = false }
+            TabChip("التحميلات المكتملة (${completed.size})", completedTab) { completedTab = true }
+        }
+        if (shown.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (completedTab) "لا توجد تحميلات مكتملة." else "لا توجد تحميلات جارية.",
+                    color = SlateColors.Muted,
+                    fontFamily = ReadexPro,
+                    fontSize = 15.sp,
+                )
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                listItems(shown, key = { it.id }) { entity ->
+                    DownloadRow(
+                        entity = entity,
+                        onPause = { scope.launch { DownloadsRepo.pause(context, entity.id) } },
+                        onResume = { scope.launch { DownloadsRepo.resume(context, entity.id) } },
+                        onDelete = { scope.launch { DownloadsRepo.delete(context, entity.id) } },
+                        onPlay = { onPlayCompleted(entity) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabChip(text: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (active) SlateColors.Accent else SlateColors.Surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            color = SlateColors.White,
+            fontFamily = ReadexPro,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+        )
+    }
+}
+
+private fun statusText(status: String): String = when (status) {
+    "queued" -> "في الانتظار"
+    "downloading" -> "جارٍ التحميل"
+    "paused" -> "متوقف مؤقتاً"
+    "failed" -> "فشل التحميل"
+    "completed" -> "مكتمل"
+    else -> status
+}
+
+@Composable
+private fun DownloadRow(
+    entity: DownloadEntity,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onDelete: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val completed = entity.status == "completed"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateColors.Surface)
+            .then(if (completed) Modifier.clickable(onClick = onPlay) else Modifier)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(SlateColors.PosterBackground),
+        ) {
+            RemoteImage(url = entity.seriesPoster, modifier = Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entity.title ?: entity.filename ?: "فيديو",
+                color = SlateColors.White,
+                fontFamily = ReadexPro,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                maxLines = 2,
+            )
+            Spacer(Modifier.height(4.dp))
+            val pct = if (entity.totalBytes > 0) " • ${(entity.progress)}%" else ""
+            Text(
+                text = statusText(entity.status) + if (completed) "" else pct,
+                color = if (entity.status == "failed") SlateColors.Error else SlateColors.Muted,
+                fontFamily = ReadexPro,
+                fontSize = 12.sp,
+            )
+            if (!completed) {
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { (entity.progress / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                    color = SlateColors.Accent,
+                    trackColor = Color(0x33FFFFFF),
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            if (!completed) {
+                if (entity.status == "paused" || entity.status == "failed") {
+                    SmallAction("استئناف", SlateColors.Accent, onResume)
+                } else {
+                    SmallAction("إيقاف", SlateColors.Muted, onPause)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            SmallAction("حذف", SlateColors.Error, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun SmallAction(text: String, color: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(SlateColors.Field)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(text, color = color, fontFamily = ReadexPro, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+    }
+}
+
+/**
+ * Settings panel (the web app's menu modal): performance mode, auto-skip toggles,
+ * and reset. Slides up from the bottom like the web modal.
+ */
+@Composable
+fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, onPerfChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val playback = remember { PlaybackPrefs(context) }
+    var skipIntro by remember { mutableStateOf(playback.skipIntro) }
+    var skipOutro by remember { mutableStateOf(playback.skipOutro) }
+    var skipCuts by remember { mutableStateOf(playback.skipCuts) }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 4 },
+        exit = fadeOut(tween(250)) + slideOutVertically(tween(250)) { it / 4 },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x99000000))
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(SlateColors.Surface)
+                    .clickable(enabled = false) {}
+                    .padding(20.dp),
+            ) {
+                Text("الإعدادات", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Spacer(Modifier.height(12.dp))
+                SettingSwitch("تسريع الموقع", "للأجهزة الضعيفة (يوقف البلور)", perfMode) {
+                    onPerfChange(it)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("التخطي التلقائي", color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 13.sp)
+                SettingSwitch("تخطي المقدمة (Intro)", null, skipIntro) { skipIntro = it; playback.skipIntro = it }
+                SettingSwitch("تخطي النهاية (Outro)", null, skipOutro) { skipOutro = it; playback.skipOutro = it }
+                SettingSwitch("Family Cut (تخطي المشاهد)", null, skipCuts) { skipCuts = it; playback.skipCuts = it }
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x1AFF453A))
+                        .clickable {
+                            playback.skipIntro = false
+                            playback.skipOutro = false
+                            playback.skipCuts = false
+                            skipIntro = false
+                            skipOutro = false
+                            skipCuts = false
+                            onPerfChange(false)
+                        }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("إعادة ضبط الإعدادات", color = Color(0xFFFF453A), fontFamily = ReadexPro, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SlateColors.Field)
+                        .clickable(onClick = onClose)
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("إغلاق", color = SlateColors.White, fontFamily = ReadexPro, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(label: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, color = SlateColors.White, fontFamily = ReadexPro, fontSize = 14.sp)
+            if (sub != null) Text(sub, color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = SlateColors.Accent),
+        )
+    }
+}
+

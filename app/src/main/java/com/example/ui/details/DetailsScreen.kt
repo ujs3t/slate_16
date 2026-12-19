@@ -96,6 +96,8 @@ fun DetailsScreen(
     onToggleFavorite: () -> Unit,
     onPlay: (ShowDetails) -> Unit,
     onOpenSuggestion: (SearchItem) -> Unit,
+    onDownload: (ShowDetails) -> Unit,
+    perfMode: Boolean,
     safeTop: Dp,
 ) {
     var state by remember(request.id) { mutableStateOf<LoadState>(LoadState.Loading) }
@@ -136,6 +138,8 @@ fun DetailsScreen(
                     onToggleFavorite = onToggleFavorite,
                     onPlay = { show?.let(onPlay) },
                     onOpenSuggestion = onOpenSuggestion,
+                    onDownload = onDownload,
+                    perfMode = perfMode,
                 )
             }
         }
@@ -181,6 +185,8 @@ private fun DetailsContent(
     onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onOpenSuggestion: (SearchItem) -> Unit,
+    onDownload: (ShowDetails) -> Unit,
+    perfMode: Boolean,
 ) {
     val info = show?.info
     val posterUrl = info?.image?.ifEmpty { null } ?: request.image
@@ -199,7 +205,7 @@ private fun DetailsContent(
                         scaleX = 1.2f
                         scaleY = 1.2f
                     }
-                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(20.dp) else Modifier),
+                    .then(if (!perfMode && Build.VERSION.SDK_INT >= 31) Modifier.blur(20.dp) else Modifier),
             )
             // brightness(0.5) is the same as a 50% black overlay
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
@@ -295,6 +301,11 @@ private fun DetailsContent(
                         icon = SlateIcons.Heart,
                         tint = if (isFavorite) SlateColors.FavoriteRed else SlateColors.White,
                         onClick = onToggleFavorite,
+                    )
+                    ActionSquare(
+                        icon = SlateIcons.Download,
+                        tint = SlateColors.White,
+                        onClick = { show?.let(onDownload) },
                     )
                 }
             }

@@ -42,11 +42,16 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.example.data.albox.AlboxApi
+import com.example.data.albox.extractMarkers
 import com.example.data.albox.EpisodeFiles
 import com.example.data.albox.Markers
 import com.example.data.albox.Segment
 import com.example.data.albox.VideoFile
+import com.example.data.library.HistoryItem
+import com.example.data.library.LibraryStore
 import com.example.data.prefs.PlaybackPrefs
+import org.json.JSONObject
+import java.io.File
 import com.example.ui.theme.SlateColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -104,6 +109,42 @@ internal fun findSkipTarget(markers: Markers, currentT: Double, dur: Double): Sk
     return null
 }
 
+/** Downloaded episode: the local video, its .vtt subtitles, and its saved markers. */
+private fun localFiles(request: PlayRequest): EpisodeFiles {
+    val video = File(request.localPath!!)
+    val base = video.name.replace(Regex("\\.[a-zA-Z0-9]+$"), "")
+    val sub = File(video.parentFile, "$base.vtt").takeIf { it.exists() }
+    val markersFile = File(video.parentFile, ".$base.markers.json")
+    val markers = if (markersFile.exists()) {
+        try { extractMarkers(JSONObject(markersFile.readText())) } catch (e: Exception) { Markers() }
+    } else {
+        Markers()
+    }
+    return EpisodeFiles(
+        videos = listOf(VideoFile(url = Uri.fromFile(video).toString(), quality = request.localQuality.orEmpty())),
+        subtitleUrl = sub?.let { Uri.fromFile(it).toString() },
+        markers = markers,
+    )
+}
+
+/** Writes the position to history, using the same rules as openPlayer's saveHistory call. */
+private fun saveHistory(library: LibraryStore, request: PlayRequest, seconds: Double, duration: Double) {
+    if (seconds <= 0.0) return
+    library.saveHistory(
+        HistoryItem(
+            showId = request.showId ?: request.episodeId,
+            epId = request.episodeId,
+            title = request.title.ifEmpty { "فيديو" },
+            image = request.poster,
+            currentTime = seconds,
+            duration = duration,
+            type = request.type,
+            seasonId = request.seasonId,
+            seasonTitle = request.seasonTitle,
+        )
+    )
+}
+
 private fun buildMediaItem(video: VideoFile, subtitleUrl: String?): MediaItem {
     val builder = MediaItem.Builder().setUri(video.url)
     if (!subtitleUrl.isNullOrEmpty()) {
@@ -119,12 +160,16 @@ private fun buildMediaItem(video: VideoFile, subtitleUrl: String?): MediaItem {
 
 @Composable
 fun PlayerScreen(
-    title: String,
-    episodeId: String,
+    request: PlayRequest,
     onClose: () -> Unit,
 ) {
+    val title = request.title
+    val episodeId = request.episodeId
     val context = LocalContext.current
     val prefs = remember { PlaybackPrefs(context) }
+    val library = remember { LibraryStore(context) }
+    // Latest position and duration, read by the save-on-close step below.
+    val progress = remember { doubleArrayOf(0.0, 0.0) }
     val player = remember { ExoPlayer.Builder(context).build() }
 
     var loading by remember { mutableStateOf(true) }
@@ -143,11 +188,18 @@ fun PlayerScreen(
         onDispose { player.release() }
     }
 
+    // Resume where the user left off, as openPlayer does with the saved progress.
+    val resumeMs = remember {
+        library.getHistory().firstOrNull { it.epId == episodeId }
+            ?.let { h -> if (h.currentTime > 5 && (h.duration <= 0 || h.currentTime < h.duration - 10)) (h.currentTime * 1000).toLong() else 0L }
+            ?: 0L
+    }
+
     LaunchedEffect(episodeId) {
         loading = true
         error = null
         try {
-            val result = AlboxApi.files(episodeId)
+            val result = if (request.localPath != null) localFiles(request) else AlboxApi.files(episodeId)
             if (result.videos.isEmpty()) {
                 error = "لا توجد روابط مشاهدة متاحة لهذا المحتوى."
             } else {
@@ -155,7 +207,7 @@ fun PlayerScreen(
                 val best = result.videos.maxByOrNull { it.quality.toIntOrNull() ?: -1 }
                     ?: result.videos.first()
                 selectedQuality = best
-                player.setMediaItem(buildMediaItem(best, result.subtitleUrl))
+                player.setMediaItem(buildMediaItem(best, result.subtitleUrl), resumeMs)
                 player.prepare()
                 player.playWhenReady = true
             }
@@ -163,6 +215,13 @@ fun PlayerScreen(
             error = "تعذر تحميل الفيديو. تحقق من الاتصال وحاول مرة أخرى."
         }
         loading = false
+    }
+
+    // Save progress every few seconds and once more when the player closes.
+    DisposableEffect(episodeId) {
+        onDispose {
+            saveHistory(library, request, progress[0], progress[1])
+        }
     }
 
     // Changing quality keeps the playback position, as the web player does.
@@ -184,10 +243,13 @@ fun PlayerScreen(
     // Auto-skip loop, the equivalent of the timer that calls checkAutoSkip in app.js.
     LaunchedEffect(files, skipIntro, skipOutro, skipCuts) {
         val markers = files?.markers ?: return@LaunchedEffect
+        var lastSave = 0L
         while (currentCoroutineContext().isActive) {
             val durMs = player.duration
             val dur = if (durMs == C.TIME_UNSET || durMs <= 0) 0.0 else durMs / 1000.0
             val current = player.currentPosition / 1000.0
+            progress[0] = current
+            progress[1] = dur
             val target = findSkipTarget(markers, current, dur)
             if (target == null) {
                 skip = null
@@ -208,6 +270,11 @@ fun PlayerScreen(
                 } else {
                     skip = target
                 }
+            }
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastSave >= 5000) {
+                lastSave = nowMs
+                saveHistory(library, request, progress[0], progress[1])
             }
             delay(250)
         }
