@@ -52,7 +52,10 @@ import com.example.data.library.LibraryStore
 import com.example.data.prefs.PlaybackPrefs
 import org.json.JSONObject
 import java.io.File
+import com.example.ui.common.IosSwitch
+import com.example.ui.common.SlateIcons
 import com.example.ui.theme.SlateColors
+import androidx.compose.material3.Icon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
@@ -177,6 +180,7 @@ fun PlayerScreen(
     var files by remember { mutableStateOf<EpisodeFiles?>(null) }
     var selectedQuality by remember { mutableStateOf<VideoFile?>(null) }
     var showQualities by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var skip by remember { mutableStateOf<SkipTarget?>(null) }
     var lastSkipKey by remember { mutableStateOf<String?>(null) }
     var lastSkipAt by remember { mutableLongStateOf(0L) }
@@ -335,6 +339,22 @@ fun PlayerScreen(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xE61C1C1E))
+                    .clickable { showSettings = !showSettings; showQualities = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SlateIcons.Dots,
+                    contentDescription = "الإعدادات",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             if ((files?.videos?.size ?: 0) > 1) {
                 Box(
                     modifier = Modifier
@@ -350,6 +370,26 @@ fun PlayerScreen(
                         fontWeight = FontWeight.Medium,
                     )
                 }
+            }
+        }
+
+        // Player settings: auto-skip toggles (the web's #settingsMenu).
+        if (showSettings) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xF21C1C1E))
+                    .padding(16.dp)
+                    .width(260.dp),
+            ) {
+                Text("التخطي التلقائي", color = Color(0x8AFFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                AutoSkipRow("تخطي المقدمة (Intro)", skipIntro) { skipIntro = it; prefs.skipIntro = it }
+                AutoSkipRow("تخطي النهاية (Outro)", skipOutro) { skipOutro = it; prefs.skipOutro = it }
+                AutoSkipRow("Family Cut (تخطي المشاهد)", skipCuts) { skipCuts = it; prefs.skipCuts = it }
             }
         }
 
@@ -422,5 +462,16 @@ fun PlayerScreen(
                 Text(msg, color = Color.White, fontSize = 15.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun AutoSkipRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }

@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.sp
 import com.example.data.DownloadEntity
 import com.example.data.downloads.DownloadsRepo
 import com.example.data.library.LibraryStore
-import com.example.data.prefs.PlaybackPrefs
 import com.example.ui.common.CircleIconButton
 import com.example.ui.common.IosSwitch
 import com.example.ui.common.iosGlow
@@ -233,18 +232,19 @@ fun DownloadsScreen(
     val shown = if (completedTab) completed else active
 
     Column(modifier = modifier.fillMaxSize().background(SlateColors.Background)) {
-        BackHeader(title = "التحميلات", onBack = onBack, safeTop = safeTop)
+        DownloadsHeader(onBack = onBack, safeTop = safeTop)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TabChip("التحميلات الجارية (${active.size})", !completedTab) { completedTab = false }
-            TabChip("التحميلات المكتملة (${completed.size})", completedTab) { completedTab = true }
+            TabChip("التحميلات الجارية (${active.size})", !completedTab, Modifier.weight(1f)) { completedTab = false }
+            TabChip("التحميلات المكتملة (${completed.size})", completedTab, Modifier.weight(1f)) { completedTab = true }
         }
+        BatteryBanner()
         if (shown.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (completedTab) "لا توجد تحميلات مكتملة." else "لا توجد تحميلات جارية.",
+                    "لا توجد تحميلات في هذا القسم.",
                     color = SlateColors.Muted,
                     fontFamily = ReadexPro,
                     fontSize = 15.sp,
@@ -271,20 +271,117 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun TabChip(text: String, active: Boolean, onClick: () -> Unit) {
+private fun DownloadsHeader(onBack: () -> Unit, safeTop: Dp) {
     Box(
         modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = safeTop, start = 16.dp, end = 16.dp, bottom = 8.dp),
+    ) {
+        CircleIconButton(
+            icon = SlateIcons.Back,
+            iconSize = 20.dp,
+            onClick = onBack,
+            modifier = Modifier.size(44.dp).align(Alignment.TopStart),
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                "التحميلات",
+                color = SlateColors.White,
+                fontFamily = ReadexPro,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "إدارة ومتابعة تحميلاتك للأفلام والمسلسلات",
+                color = SlateColors.Muted,
+                fontFamily = ReadexPro,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** .battery-opt-banner: asks Android to exempt the app from battery optimisation, as the web did. */
+@Composable
+private fun BatteryBanner() {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(SlateColors.Surface)
+            .iosGlow(RoundedCornerShape(16.dp))
+            .clickable {
+                try {
+                    val intent = android.content.Intent(
+                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        android.net.Uri.parse("package:" + context.packageName),
+                    )
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    // Some devices do not offer this screen; nothing else to do.
+                }
+            }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0x330A84FF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = SlateIcons.Bolt,
+                contentDescription = null,
+                tint = SlateColors.Accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "تحسين استمرار التحميل بالخلفية",
+                color = SlateColors.White,
+                fontFamily = ReadexPro,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "انقر هنا للسماح بالتحميل المستمر دون توقف في الخلفية",
+                color = SlateColors.Muted,
+                fontFamily = ReadexPro,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabChip(text: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(if (active) SlateColors.Accent else SlateColors.Surface)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = SlateColors.White,
             fontFamily = ReadexPro,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            maxLines = 1,
         )
     }
 }
@@ -387,12 +484,6 @@ private fun SmallAction(text: String, color: Color, onClick: () -> Unit) {
  */
 @Composable
 fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, onPerfChange: (Boolean) -> Unit) {
-    val context = LocalContext.current
-    val playback = remember { PlaybackPrefs(context) }
-    var skipIntro by remember { mutableStateOf(playback.skipIntro) }
-    var skipOutro by remember { mutableStateOf(playback.skipOutro) }
-    var skipCuts by remember { mutableStateOf(playback.skipCuts) }
-
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(250)),
@@ -441,13 +532,10 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
                     }
                     IosSwitch(checked = perfMode, onCheckedChange = onPerfChange)
                 }
+                // divider: border-top rgba(255,255,255,0.08) above the reset button
                 Spacer(Modifier.height(20.dp))
-                Text("التخطي التلقائي", color = SlateColors.Muted, fontFamily = ReadexPro, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                SettingSwitch("تخطي المقدمة (Intro)", skipIntro) { skipIntro = it; playback.skipIntro = it }
-                SettingSwitch("تخطي النهاية (Outro)", skipOutro) { skipOutro = it; playback.skipOutro = it }
-                SettingSwitch("Family Cut (تخطي المشاهد)", skipCuts) { skipCuts = it; playback.skipCuts = it }
-                Spacer(Modifier.height(20.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+                Spacer(Modifier.height(14.dp))
                 // #resetSettingsBtn
                 Box(
                     modifier = Modifier
@@ -456,12 +544,6 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
                         .background(Color(0x1AFF453A))
                         .border(1.dp, Color(0x4DFF453A), RoundedCornerShape(12.dp))
                         .clickable {
-                            playback.skipIntro = false
-                            playback.skipOutro = false
-                            playback.skipCuts = false
-                            skipIntro = false
-                            skipOutro = false
-                            skipCuts = false
                             onPerfChange(false)
                         }
                         .padding(vertical = 14.dp),
@@ -485,16 +567,5 @@ fun SettingsOverlay(visible: Boolean, onClose: () -> Unit, perfMode: Boolean, on
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = SlateColors.White, fontFamily = ReadexPro, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }

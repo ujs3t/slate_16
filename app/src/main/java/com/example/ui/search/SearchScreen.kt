@@ -214,10 +214,10 @@ fun SearchScreen(
                 if (!compact) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth(fieldFraction)
-                            .widthIn(max = 550.dp)
+                            .fillMaxWidth(fieldFraction * 0.94f)
+                            .widthIn(max = 520.dp)
                             .padding(top = 30.dp),
-                        horizontalArrangement = Arrangement.spacedBy(15.dp),
+                        horizontalArrangement = Arrangement.spacedBy(13.dp),
                     ) {
                         ShortcutButton(
                             label = "المفضلة",
@@ -609,7 +609,7 @@ private fun ShortcutButton(
             .background(SlateColors.Surface)
             .iosGlow(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 18.dp),
+            .padding(horizontal = 15.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -617,7 +617,7 @@ private fun ShortcutButton(
             imageVector = icon,
             contentDescription = null,
             tint = SlateColors.White,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(24.dp),
         )
         Text(
             text = label,
@@ -647,7 +647,9 @@ private fun TopBar(
                 ),
             ),
     )
-    // .search-menu-btn (left 20px) and .downloads-menu-btn (left 78px), 48px circles
+    // .search-menu-btn (left 20px) and .downloads-menu-btn (left 78px), 48px circles.
+    // Forced LTR so the offsets are measured from the left edge, as on the web.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Box(modifier = Modifier.fillMaxWidth()) {
         CircleButton(
             icon = SlateIcons.Dots,
@@ -667,6 +669,7 @@ private fun TopBar(
                 .popIn(0),
             onClick = onOpenDownloads,
         )
+    }
     }
 }
 
