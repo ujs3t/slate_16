@@ -2,6 +2,8 @@ package com.example.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -30,6 +32,7 @@ import com.example.ui.common.Motion
 import com.example.ui.details.DetailsRequest
 import com.example.ui.details.DetailsScreen
 import com.example.ui.episodes.EpisodesScreen
+import com.example.ui.player.PlayerScreen
 import com.example.ui.search.SearchScreen
 
 /** The episodes screen needs the show id for season requests, plus the loaded details. */
@@ -53,9 +56,13 @@ fun SlateNavigation(
     var detailsOpen by remember { mutableStateOf(false) }
     var episodesTarget by remember { mutableStateOf<EpisodesTarget?>(null) }
     var episodesOpen by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf<PlayRequest?>(null) }
 
-    BackHandler(enabled = detailsOpen) {
+    BackHandler(enabled = detailsOpen && playing == null) {
         if (episodesOpen) episodesOpen = false else detailsOpen = false
+    }
+    BackHandler(enabled = playing != null) {
+        playing = null
     }
 
     val searchShift by animateFloatAsState(
@@ -80,6 +87,11 @@ fun SlateNavigation(
         episodesOpen = true
     }
 
+    fun startPlayback(title: String, episodeId: String, poster: String) {
+        playing = PlayRequest(title = title, episodeId = episodeId)
+        onPlayEpisode(title, episodeId, poster)
+    }
+
     fun play(request: DetailsRequest, show: ShowDetails) {
         val info = show.info
         val poster = info.image.ifEmpty { request.image }
@@ -88,12 +100,12 @@ fun SlateNavigation(
         when {
             isMovie -> {
                 val epId = info.episodeId.ifEmpty { show.episodes.firstOrNull()?.id ?: request.id }
-                onPlayEpisode(info.title.ifEmpty { request.title }, epId, poster)
+                startPlayback(info.title.ifEmpty { request.title }, epId, poster)
             }
             show.seasons.isNotEmpty() || show.episodes.isNotEmpty() ->
                 openEpisodes(EpisodesTarget(showId = request.id, show = show))
             info.episodeId.isNotEmpty() ->
-                onPlayEpisode(info.title.ifEmpty { request.title }, info.episodeId, poster)
+                startPlayback(info.title.ifEmpty { request.title }, info.episodeId, poster)
         }
     }
 
@@ -145,7 +157,7 @@ fun SlateNavigation(
                         show = target.show,
                         onBack = { episodesOpen = false },
                         onEpisodeClick = { episode, _, cleanTitle ->
-                            onPlayEpisode("$showTitle - $cleanTitle", episode.id, target.show.info.image)
+                            startPlayback("$showTitle - $cleanTitle", episode.id, target.show.info.image)
                         },
                         onDownloadClick = { episode ->
                             onDownloadEpisode(episode, showTitle, null)
@@ -154,6 +166,23 @@ fun SlateNavigation(
                     )
                 }
             }
+
+            AnimatedVisibility(
+                visible = playing != null,
+                enter = fadeIn(tween(250)),
+                exit = fadeOut(tween(250)),
+            ) {
+                val request = playing
+                if (request != null) {
+                    PlayerScreen(
+                        title = request.title,
+                        episodeId = request.episodeId,
+                        onClose = { playing = null },
+                    )
+                }
+            }
         }
     }
 }
+
+private data class PlayRequest(val title: String, val episodeId: String)

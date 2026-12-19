@@ -55,6 +55,12 @@ data class ShowDetails(
 /** A video file for an episode (the /files endpoint). */
 data class VideoFile(val url: String, val quality: String)
 
+data class EpisodeFiles(
+    val videos: List<VideoFile>,
+    val subtitleUrl: String?,
+    val markers: Markers,
+)
+
 /**
  * Native client for the Albox cinema API. URLs and response fields are the same
  * ones the web UI's fetch() interceptor (bridge.js / app.js) uses.
@@ -78,21 +84,28 @@ object AlboxApi {
         parseDetails(getJson(builder.build()))
     }
 
-    /** Video files for an episode (/files?ep_id=..). */
-    suspend fun files(epId: String): List<VideoFile> = withContext(Dispatchers.IO) {
+    /** Same as the /files handler: videos, first subtitle track and markers. */
+    suspend fun files(epId: String): EpisodeFiles = withContext(Dispatchers.IO) {
         val url = "$BASE/api/v4/shows/episodes/$epId/files".toHttpUrl()
-        val videos = getJson(url).optJSONArray("videos") ?: JSONArray()
-        List(videos.length()) { videos.getJSONObject(it) }.mapNotNull { v ->
+        val json = getJson(url)
+        val videos = json.optJSONArray("videos") ?: JSONArray()
+        val parsedVideos = List(videos.length()) { videos.getJSONObject(it) }.mapNotNull { v ->
             val raw = v.optString("url")
             if (raw.isEmpty()) return@mapNotNull null
-            val absolute = if (raw.startsWith("http://") || raw.startsWith("https://")) {
-                raw
-            } else {
-                BASE + (if (raw.startsWith("/")) "" else "/") + raw
-            }
-            VideoFile(url = absolute, quality = v.optString("quality"))
+            VideoFile(url = absolute(raw), quality = v.optString("quality"))
         }
+        val subtitles = json.optJSONArray("subtitles")
+        val vtt = subtitles?.optJSONObject(0)?.optString("vtt").orEmpty()
+        EpisodeFiles(
+            videos = parsedVideos,
+            subtitleUrl = if (vtt.isEmpty()) null else absolute(vtt),
+            markers = extractMarkers(json),
+        )
     }
+
+    private fun absolute(raw: String): String =
+        if (raw.startsWith("http://") || raw.startsWith("https://")) raw
+        else BASE + (if (raw.startsWith("/")) "" else "/") + raw
 
     private fun parseDetails(data: JSONObject): ShowDetails {
         val infoJson = data.optJSONObject("post_info") ?: JSONObject()
