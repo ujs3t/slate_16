@@ -47,6 +47,13 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.example.data.albox.AlboxApi
 import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import android.view.View
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -229,6 +236,7 @@ fun PlayerScreen(
     var selectedQuality by remember { mutableStateOf<VideoFile?>(null) }
     var showQualities by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
     var skip by remember { mutableStateOf<SkipTarget?>(null) }
     var lastSkipKey by remember { mutableStateOf<String?>(null) }
     var lastSkipAt by remember { mutableLongStateOf(0L) }
@@ -245,8 +253,13 @@ fun PlayerScreen(
         val activity = context.findActivity()
         val previous = activity?.requestedOrientation
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // Full screen: hide the status and navigation bars while the player is open.
+        val insets = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insets?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             if (activity != null && previous != null) activity.requestedOrientation = previous
+            insets?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -370,12 +383,24 @@ fun PlayerScreen(
                     this.player = player
                     useController = true
                     setShowSubtitleButton(true)
+                    // The top bar follows the player controls: it hides and shows with them.
+                    setControllerVisibilityListener(
+                        PlayerView.ControllerVisibilityListener { visibility ->
+                            controlsVisible = visibility == View.VISIBLE
+                        },
+                    )
                 }
             },
             update = { view -> view.player = player },
         )
 
-        // Top bar: close button and title.
+        // Top bar: close button and title. Hidden with the player controls, but kept while a menu is open.
+        AnimatedVisibility(
+            visible = controlsVisible || showSettings || showQualities,
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -434,6 +459,7 @@ fun PlayerScreen(
                     )
                 }
             }
+        }
         }
 
         // Player settings: auto-skip toggles (the web's #settingsMenu).
